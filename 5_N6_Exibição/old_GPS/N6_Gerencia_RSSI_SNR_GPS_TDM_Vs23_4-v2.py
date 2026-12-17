@@ -42,7 +42,7 @@ GW_ALT_DEFAULT = 770.0
 # REFRESH DAS TELAS E CONFIGURAÇÕES
 # =============================================================================
 REFRESH_MS = 1000
-MAX_PONTOS = 10000
+MAX_PONTOS = 15000
 
 cor_rssi_down = "#1f77b4"
 cor_rssi_up = "#ff7f0e"
@@ -461,39 +461,157 @@ except Exception:
     pass
 
 end_device_selecionado = StringVar(value="1")
+lista_ids = [str(dev) for dev in ler_end_devices()]
+_, _, _, _, _, _, _, nrssi_init, nsnr_init = ler_parametros_propagacao_arquivo()
+
 notebook = ttk.Notebook(raiz)
 notebook.pack(fill=BOTH, expand=True, padx=5, pady=5)
 
 # =============================================================================
-# ABA 1: Configurador do Gateway LoRa (Painel Esquerdo + GPS & Gateway à Direita)
+# ABA 1: RSSI (MAXIMIZADO COM 2 SUBPLOTS)
+# =============================================================================
+aba_gerencia_rssi = Frame(notebook, bg="#F0F0F0")
+notebook.add(aba_gerencia_rssi, text="  📶 Survey LoRa - RSSI  ")
+
+frame_ctrl_rssi = Frame(aba_gerencia_rssi, bg="#F0F0F0")
+frame_ctrl_rssi.pack(fill="x", padx=10, pady=(5, 0))
+
+Label(frame_ctrl_rssi, text="End Device (Nó Sensor):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=(5, 3))
+combo_devices_rssi = ttk.Combobox(
+    frame_ctrl_rssi,
+    textvariable=end_device_selecionado,
+    values=lista_ids,
+    state="readonly",
+    width=8,
+    font=("Arial", 9)
+)
+combo_devices_rssi.pack(side="left", padx=(0, 15))
+if lista_ids:
+    combo_devices_rssi.current(0)
+
+Label(frame_ctrl_rssi, text="Janela Móvel RSSI (NRSSI_MED):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=5)
+entry_nrssi_med = Entry(frame_ctrl_rssi, width=6, font=("Arial", 10))
+entry_nrssi_med.pack(side="left", padx=5)
+entry_nrssi_med.insert(0, str(nrssi_init))
+Button(frame_ctrl_rssi, text="💾 Salvar Janela RSSI", font=("Arial", 9), command=lambda: salvar_parametros_propagacao_arquivo(int(entry_nrssi_med.get()), nsnr_init)).pack(side="left", padx=5)
+
+frame_labels_rssi = Frame(aba_gerencia_rssi, bg="#F0F0F0")
+frame_labels_rssi.pack(fill="x", padx=10, pady=(5, 2))
+label_down = Label(frame_labels_rssi, text="RSSI DL atual: --", font=("Arial", 9, "bold"), bg=cor_rssi_down, fg="white", relief="ridge", bd=3, pady=2)
+label_down.pack(side="left", padx=5, fill="x", expand=True)
+label_up = Label(frame_labels_rssi, text="RSSI UL atual: --", font=("Arial", 9, "bold"), bg=cor_rssi_up, fg="white", relief="ridge", bd=3, pady=2)
+label_up.pack(side="left", padx=5, fill="x", expand=True)
+Button(frame_labels_rssi, text="Salvar Gráficos RSSI", command=lambda: salvar(fig_rssi, fig_snr)).pack(side="right", padx=5)
+
+frame_rssi_sub = Frame(aba_gerencia_rssi)
+frame_rssi_sub.pack(fill="both", expand=True, padx=10, pady=2)
+fig_rssi = Figure(figsize=(10, 6))
+ax_rssi_dl = fig_rssi.add_subplot(211)
+ax_rssi_ul = fig_rssi.add_subplot(212, sharex=ax_rssi_dl)
+fig_rssi.tight_layout()
+canvas_rssi = FigureCanvasTkAgg(fig_rssi, master=frame_rssi_sub)
+canvas_rssi.get_tk_widget().pack(fill="both", expand=True)
+
+# =============================================================================
+# ABA 2: SNR (MAXIMIZADO COM 2 SUBPLOTS)
+# =============================================================================
+aba_gerencia_snr = Frame(notebook, bg="#F0F0F0")
+notebook.add(aba_gerencia_snr, text="  Survey LoRa - SNR  ")
+
+frame_ctrl_snr = Frame(aba_gerencia_snr, bg="#F0F0F0")
+frame_ctrl_snr.pack(fill="x", padx=10, pady=(5, 0))
+
+Label(frame_ctrl_snr, text="End Device (Nó Sensor):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=(5, 3))
+combo_devices_snr = ttk.Combobox(
+    frame_ctrl_snr,
+    textvariable=end_device_selecionado,
+    values=lista_ids,
+    state="readonly",
+    width=8,
+    font=("Arial", 9)
+)
+combo_devices_snr.pack(side="left", padx=(0, 15))
+if lista_ids:
+    combo_devices_snr.current(0)
+
+Label(frame_ctrl_snr, text="Janela Móvel SNR (NSNR_MED):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=5)
+entry_nsnr_med = Entry(frame_ctrl_snr, width=6, font=("Arial", 10))
+entry_nsnr_med.pack(side="left", padx=5)
+entry_nsnr_med.insert(0, str(nsnr_init))
+Button(frame_ctrl_snr, text="💾 Salvar Janela SNR", font=("Arial", 9), command=lambda: salvar_parametros_propagacao_arquivo(nrssi_init, int(entry_nsnr_med.get()))).pack(side="left", padx=5)
+
+frame_labels_snr = Frame(aba_gerencia_snr, bg="#F0F0F0")
+frame_labels_snr.pack(fill="x", padx=10, pady=(5, 2))
+label_snr_down = Label(frame_labels_snr, text="SNR DL atual: --", font=("Arial", 9, "bold"), bg=cor_snr_down, fg="white", relief="ridge", bd=3, pady=2)
+label_snr_down.pack(side="left", padx=5, fill="x", expand=True)
+label_snr_up = Label(frame_labels_snr, text="SNR UL atual: --", font=("Arial", 9, "bold"), bg=cor_snr_up, fg="white", relief="ridge", bd=3, pady=2)
+label_snr_up.pack(side="left", padx=5, fill="x", expand=True)
+Button(frame_labels_snr, text="Salvar Gráficos SNR", command=lambda: salvar(fig_rssi, fig_snr)).pack(side="right", padx=5)
+
+frame_snr_sub = Frame(aba_gerencia_snr)
+frame_snr_sub.pack(fill="both", expand=True, padx=10, pady=2)
+fig_snr = Figure(figsize=(10, 6))
+ax_snr_dl = fig_snr.add_subplot(211)
+ax_snr_ul = fig_snr.add_subplot(212, sharex=ax_snr_dl)
+fig_snr.tight_layout()
+canvas_snr = FigureCanvasTkAgg(fig_snr, master=frame_snr_sub)
+canvas_snr.get_tk_widget().pack(fill="both", expand=True)
+
+# =============================================================================
+# ABA 3: PSR - Data rate
+# =============================================================================
+aba_taxas = Frame(notebook, bg="#F0F0F0")
+notebook.add(aba_taxas, text="  📊 PSR - Data rate  ")
+frame_label_psr = Frame(aba_taxas)
+frame_label_psr.pack(fill="x", padx=10, pady=(10, 5))
+label_psr = Label(frame_label_psr, text="PSR atual: --", font=("Arial", 9, "bold"), bg=cor_psr, fg="white", relief="ridge", bd=3, width=15, pady=4)
+label_psr.pack(side="left", padx=5)
+Button(frame_label_psr, text="Salvar Gráficos", command=lambda: salvar(fig_rssi, fig_snr, fig3, fig4)).pack(side="right", pady=5)
+
+frame_psr = Frame(aba_taxas)
+frame_psr.pack(fill="both", expand=True, padx=10, pady=5)
+fig3 = Figure(figsize=(10, 1.8))
+ax3 = fig3.add_subplot(111)
+canvas3 = FigureCanvasTkAgg(fig3, master=frame_psr)
+canvas3.get_tk_widget().pack(fill="both", expand=True)
+
+frame_labels_taxa = Frame(aba_taxas)
+frame_labels_taxa.pack(fill="x", padx=10, pady=(10, 5))
+label_taxa_teorica = Label(frame_labels_taxa, text="Taxa Teórica atual: --", font=("Arial", 9, "bold"), bg=cor_taxa_teorica, fg="white", relief="ridge", bd=3, width=25, pady=4)
+label_taxa_teorica.pack(side="left", padx=5)
+label_taxa_calculada = Label(frame_labels_taxa, text="Taxa Real atual: --", font=("Arial", 9, "bold"), bg=cor_taxa_calculada, fg="white", relief="ridge", bd=3, width=25, pady=4)
+label_taxa_calculada.pack(side="left", padx=5)
+
+frame_taxa = Frame(aba_taxas)
+frame_taxa.pack(fill="both", expand=True, padx=10, pady=5)
+fig4 = Figure(figsize=(10, 1.8))
+ax4 = fig4.add_subplot(111)
+canvas4 = FigureCanvasTkAgg(fig4, master=frame_taxa)
+canvas4.get_tk_widget().pack(fill="both", expand=True)
+
+# =============================================================================
+# ABA 4: Configurador do Gateway LoRa (Painel Esquerdo + GPS & Gateway à Direita)
 # =============================================================================
 aba_gerencia = Frame(notebook, bg="#F0F0F0")
 notebook.add(aba_gerencia, text="  📡 Configurador do Gateway LoRa ")
 
 reg_parametrizacao = Frame(master=aba_gerencia, borderwidth=1, relief='sunken', bg="#F0F0F0")
-reg_parametrizacao.place(x=10, y=10, width=300, height=310)
+reg_parametrizacao.place(x=10, y=10, width=300, height=115)
 
 Label(reg_parametrizacao, font=("Arial", 14, "bold"), text="Rede LoRa", padx=5, pady=5, bg="#F0F0F0").pack(side=TOP, anchor="n")
-
-Label(reg_parametrizacao, text="End Device (Nó Sensor):", font=("Arial", 11, "bold"), bg="#F0F0F0").place(x=20, y=50)
-lista_ids = [str(dev) for dev in ler_end_devices()]
-combo_devices = ttk.Combobox(reg_parametrizacao, textvariable=end_device_selecionado, values=lista_ids, state="readonly", width=12, font=("Arial", 11))
-combo_devices.place(x=20, y=80)
-if lista_ids:
-    combo_devices.current(0)
 
 status_texto_ger = StringVar()
 status_texto_ger.set("LoRa Site Survey - COMANDO PARADO")
 label_status_ger = Label(reg_parametrizacao, textvariable=status_texto_ger, font=("Arial", 10, "bold"), fg="red", bg="#F0F0F0")
-label_status_ger.place(x=15, y=250)
+label_status_ger.place(x=15, y=50)
 
 status_texto_ger2 = StringVar()
 status_texto_ger2.set("LoRa Site Survey - ESTADO PARADO")
 label_status_ger2 = Label(reg_parametrizacao, textvariable=status_texto_ger2, font=("Arial", 10, "bold"), fg="red", bg="#F0F0F0")
-label_status_ger2.place(x=15, y=275)
+label_status_ger2.place(x=15, y=78)
 
 reg_estatisticas = Frame(master=aba_gerencia, borderwidth=1, relief='sunken', bg="#F0F0F0")
-reg_estatisticas.place(x=10, y=330, width=300, relheight=1.0, height=-340)
+reg_estatisticas.place(x=10, y=135, width=300, relheight=1.0, height=-145)
 
 Label(reg_estatisticas, font=("Arial", 12, "bold"), text="RSSI / SNR / PSR (DL / UL)", bg="#F0F0F0").pack(side=TOP, anchor="n", pady=(6, 4))
 texto_estatisticas = Text(reg_estatisticas, font=("Consolas", 9), bg="white", fg="black", wrap="none", relief="flat", state="disabled")
@@ -509,7 +627,9 @@ def atualizar_texto_estatisticas():
 
     rssi_dl_at = rssi_ul_at = snr_dl_at = snr_ul_at = None
     rssi_dl_min = rssi_dl_max = rssi_ul_min = rssi_ul_max = None
+    rssi_dl_mm = rssi_ul_mm = rssi_dl_std = rssi_ul_std = None
     snr_dl_min = snr_dl_max = snr_ul_min = snr_ul_max = None
+    snr_dl_mm = snr_ul_mm = snr_dl_std = snr_ul_std = None
     psr_atual = None
     taxa_calc_atual = None
 
@@ -527,19 +647,37 @@ def atualizar_texto_estatisticas():
             rssi_dl_min = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_DL_Min"]])
         if "RSSI_DL_Max" in df.columns:
             rssi_dl_max = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_DL_Max"]])
+        if "RSSI_DL_MM" in df.columns:
+            rssi_dl_mm = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_DL_MM"]])
+        if "RSSI_DL_DesvPad" in df.columns:
+            rssi_dl_std = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_DL_DesvPad"]])
+
         if "RSSI_UL_Min" in df.columns:
             rssi_ul_min = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_UL_Min"]])
         if "RSSI_UL_Max" in df.columns:
             rssi_ul_max = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_UL_Max"]])
+        if "RSSI_UL_MM" in df.columns:
+            rssi_ul_mm = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_UL_MM"]])
+        if "RSSI_UL_DesvPad" in df.columns:
+            rssi_ul_std = _ultimo_valido([_parse_float_pt(x) for x in df["RSSI_UL_DesvPad"]])
 
         if "SNR_DL_Min" in df.columns:
             snr_dl_min = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_DL_Min"]])
         if "SNR_DL_Max" in df.columns:
             snr_dl_max = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_DL_Max"]])
+        if "SNR_DL_MM" in df.columns:
+            snr_dl_mm = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_DL_MM"]])
+        if "SNR_DL_DesvPad" in df.columns:
+            snr_dl_std = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_DL_DesvPad"]])
+
         if "SNR_UL_Min" in df.columns:
             snr_ul_min = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_UL_Min"]])
         if "SNR_UL_Max" in df.columns:
             snr_ul_max = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_UL_Max"]])
+        if "SNR_UL_MM" in df.columns:
+            snr_ul_mm = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_UL_MM"]])
+        if "SNR_UL_DesvPad" in df.columns:
+            snr_ul_std = _ultimo_valido([_parse_float_pt(x) for x in df["SNR_UL_DesvPad"]])
 
         if "PSR_Acumulada" in df.columns:
             psr_atual = _ultimo_valido([_parse_float_pt(x) for x in df["PSR_Acumulada"]])
@@ -547,21 +685,27 @@ def atualizar_texto_estatisticas():
             taxa_calc_atual = _ultimo_valido([_parse_float_pt(x) for x in df["Taxa_Calculada_bps"]])
 
     linhas_texto = [
+        f"Nó Sensor selecionado: {end_device_selecionado.get()}",
+        "",
         "=== RSSI (dBm) ===",
         "Downlink:",
         f"  atual {_fmt(rssi_dl_at):>10}",
         f"  min   {_fmt(rssi_dl_min):>10}   max {_fmt(rssi_dl_max):>10}",
+        f"  média {_fmt(rssi_dl_mm):>10}   std {_fmt(rssi_dl_std):>10}",
         "Uplink:",
         f"  atual {_fmt(rssi_ul_at):>10}",
         f"  min   {_fmt(rssi_ul_min):>10}   max {_fmt(rssi_ul_max):>10}",
+        f"  média {_fmt(rssi_ul_mm):>10}   std {_fmt(rssi_ul_std):>10}",
         "",
         "=== SNR (dB) ===",
         "Downlink:",
         f"  atual {_fmt(snr_dl_at):>10}",
         f"  min   {_fmt(snr_dl_min):>10}   max {_fmt(snr_dl_max):>10}",
+        f"  média {_fmt(snr_dl_mm):>10}   std {_fmt(snr_dl_std):>10}",
         "Uplink:",
         f"  atual {_fmt(snr_ul_at):>10}",
         f"  min   {_fmt(snr_ul_min):>10}   max {_fmt(snr_ul_max):>10}",
+        f"  média {_fmt(snr_ul_mm):>10}   std {_fmt(snr_ul_std):>10}",
         "",
         "=== PSR atual === " f"    {_fmt(psr_atual, '%'):>10}",
         "",
@@ -612,7 +756,7 @@ atualizar_texto_estatisticas()
 
 
 # =============================================================================
-# ÁREA DIREITA DA 1ª ABA: GPS & GATEWAY (NO LUGAR DA ANTIGA PLANILHA)
+# ÁREA DIREITA DA 4ª ABA: GPS & GATEWAY
 # =============================================================================
 class PainelGPSGateway:
     def __init__(self, parent, raiz):
@@ -748,102 +892,7 @@ class PainelGPSGateway:
             pass
 
 
-painel_gps_aba1 = PainelGPSGateway(aba_gerencia, raiz)
-
-
-# =============================================================================
-# ABA 2: RSSI (MAXIMIZADO COM 2 SUBPLOTS)
-# =============================================================================
-aba_gerencia_rssi = Frame(notebook, bg="#F0F0F0")
-notebook.add(aba_gerencia_rssi, text="  📶 Survey LoRa - RSSI  ")
-frame_ctrl_rssi = Frame(aba_gerencia_rssi, bg="#F0F0F0")
-frame_ctrl_rssi.pack(fill="x", padx=10, pady=(5, 0))
-Label(frame_ctrl_rssi, text="Janela Móvel RSSI (NRSSI_MED):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=5)
-entry_nrssi_med = Entry(frame_ctrl_rssi, width=6, font=("Arial", 10))
-entry_nrssi_med.pack(side="left", padx=5)
-_, _, _, _, _, _, _, nrssi_init, nsnr_init = ler_parametros_propagacao_arquivo()
-entry_nrssi_med.insert(0, str(nrssi_init))
-Button(frame_ctrl_rssi, text="💾 Salvar Janela RSSI", font=("Arial", 9), command=lambda: salvar_parametros_propagacao_arquivo(int(entry_nrssi_med.get()), nsnr_init)).pack(side="left", padx=5)
-
-frame_labels_rssi = Frame(aba_gerencia_rssi, bg="#F0F0F0")
-frame_labels_rssi.pack(fill="x", padx=10, pady=(5, 2))
-label_down = Label(frame_labels_rssi, text="RSSI DL atual: --", font=("Arial", 9, "bold"), bg=cor_rssi_down, fg="white", relief="ridge", bd=3, pady=2)
-label_down.pack(side="left", padx=5, fill="x", expand=True)
-label_up = Label(frame_labels_rssi, text="RSSI UL atual: --", font=("Arial", 9, "bold"), bg=cor_rssi_up, fg="white", relief="ridge", bd=3, pady=2)
-label_up.pack(side="left", padx=5, fill="x", expand=True)
-Button(frame_labels_rssi, text="Salvar Gráficos RSSI", command=lambda: salvar(fig_rssi, fig_snr)).pack(side="right", padx=5)
-
-frame_rssi_sub = Frame(aba_gerencia_rssi)
-frame_rssi_sub.pack(fill="both", expand=True, padx=10, pady=2)
-fig_rssi = Figure(figsize=(10, 6))
-ax_rssi_dl = fig_rssi.add_subplot(211)
-ax_rssi_ul = fig_rssi.add_subplot(212, sharex=ax_rssi_dl)
-fig_rssi.tight_layout()
-canvas_rssi = FigureCanvasTkAgg(fig_rssi, master=frame_rssi_sub)
-canvas_rssi.get_tk_widget().pack(fill="both", expand=True)
-
-# =============================================================================
-# ABA 3: SNR (MAXIMIZADO COM 2 SUBPLOTS)
-# =============================================================================
-aba_gerencia_snr = Frame(notebook, bg="#F0F0F0")
-notebook.add(aba_gerencia_snr, text="  Survey LoRa - SNR  ")
-frame_ctrl_snr = Frame(aba_gerencia_snr, bg="#F0F0F0")
-frame_ctrl_snr.pack(fill="x", padx=10, pady=(5, 0))
-Label(frame_ctrl_snr, text="Janela Móvel SNR (NSNR_MED):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=5)
-entry_nsnr_med = Entry(frame_ctrl_snr, width=6, font=("Arial", 10))
-entry_nsnr_med.pack(side="left", padx=5)
-entry_nsnr_med.insert(0, str(nsnr_init))
-Button(frame_ctrl_snr, text="💾 Salvar Janela SNR", font=("Arial", 9), command=lambda: salvar_parametros_propagacao_arquivo(nrssi_init, int(entry_nsnr_med.get()))).pack(side="left", padx=5)
-
-frame_labels_snr = Frame(aba_gerencia_snr, bg="#F0F0F0")
-frame_labels_snr.pack(fill="x", padx=10, pady=(5, 2))
-label_snr_down = Label(frame_labels_snr, text="SNR DL atual: --", font=("Arial", 9, "bold"), bg=cor_snr_down, fg="white", relief="ridge", bd=3, pady=2)
-label_snr_down.pack(side="left", padx=5, fill="x", expand=True)
-label_snr_up = Label(frame_labels_snr, text="SNR UL atual: --", font=("Arial", 9, "bold"), bg=cor_snr_up, fg="white", relief="ridge", bd=3, pady=2)
-label_snr_up.pack(side="left", padx=5, fill="x", expand=True)
-Button(frame_labels_snr, text="Salvar Gráficos SNR", command=lambda: salvar(fig_rssi, fig_snr)).pack(side="right", padx=5)
-
-frame_snr_sub = Frame(aba_gerencia_snr)
-frame_snr_sub.pack(fill="both", expand=True, padx=10, pady=2)
-fig_snr = Figure(figsize=(10, 6))
-ax_snr_dl = fig_snr.add_subplot(211)
-ax_snr_ul = fig_snr.add_subplot(212, sharex=ax_snr_dl)
-fig_snr.tight_layout()
-canvas_snr = FigureCanvasTkAgg(fig_snr, master=frame_snr_sub)
-canvas_snr.get_tk_widget().pack(fill="both", expand=True)
-
-# =============================================================================
-# ABA 4: PSR - Data rate
-# =============================================================================
-aba_taxas = Frame(notebook, bg="#F0F0F0")
-notebook.add(aba_taxas, text="  📊 PSR - Data rate  ")
-frame_label_psr = Frame(aba_taxas)
-frame_label_psr.pack(fill="x", padx=10, pady=(10, 5))
-label_psr = Label(frame_label_psr, text="PSR atual: --", font=("Arial", 9, "bold"), bg=cor_psr, fg="white", relief="ridge", bd=3, width=15, pady=4)
-label_psr.pack(side="left", padx=5)
-Button(frame_label_psr, text="Salvar Gráficos", command=lambda: salvar(fig_rssi, fig_snr, fig3, fig4)).pack(side="right", pady=5)
-
-frame_psr = Frame(aba_taxas)
-frame_psr.pack(fill="both", expand=True, padx=10, pady=5)
-fig3 = Figure(figsize=(10, 1.8))
-ax3 = fig3.add_subplot(111)
-canvas3 = FigureCanvasTkAgg(fig3, master=frame_psr)
-canvas3.get_tk_widget().pack(fill="both", expand=True)
-
-frame_labels_taxa = Frame(aba_taxas)
-frame_labels_taxa.pack(fill="x", padx=10, pady=(10, 5))
-label_taxa_teorica = Label(frame_labels_taxa, text="Taxa Teórica atual: --", font=("Arial", 9, "bold"), bg=cor_taxa_teorica, fg="white", relief="ridge", bd=3, width=25, pady=4)
-label_taxa_teorica.pack(side="left", padx=5)
-label_taxa_calculada = Label(frame_labels_taxa, text="Taxa Real atual: --", font=("Arial", 9, "bold"), bg=cor_taxa_calculada, fg="white", relief="ridge", bd=3, width=25, pady=4)
-label_taxa_calculada.pack(side="left", padx=5)
-
-frame_taxa = Frame(aba_taxas)
-frame_taxa.pack(fill="both", expand=True, padx=10, pady=5)
-fig4 = Figure(figsize=(10, 1.8))
-ax4 = fig4.add_subplot(111)
-canvas4 = FigureCanvasTkAgg(fig4, master=frame_taxa)
-canvas4.get_tk_widget().pack(fill="both", expand=True)
-
+painel_gps_aba4 = PainelGPSGateway(aba_gerencia, raiz)
 
 # =============================================================================
 # ABA 5: CADASTRO DE END DEVICES E PARÂMETROS DE RÁDIO
@@ -956,9 +1005,11 @@ def salvar_ed(silencioso=False):
             messagebox.showinfo("Sucesso", f"End Devices salvos com sucesso em:\n{arquivo_csv_end_devices}")
 
         lista_atualizada = [str(dev) for dev in ler_end_devices()]
-        combo_devices['values'] = lista_atualizada
+        combo_devices_rssi['values'] = lista_atualizada
+        combo_devices_snr['values'] = lista_atualizada
         if lista_atualizada and end_device_selecionado.get() not in lista_atualizada:
-            combo_devices.current(0)
+            combo_devices_rssi.current(0)
+            combo_devices_snr.current(0)
     except Exception as e:
         if not silencioso:
             messagebox.showerror("Erro", f"Erro ao salvar arquivo CSV: {e}")

@@ -42,13 +42,14 @@ GW_ALT_DEFAULT = 770.0
 # REFRESH DAS TELAS E CONFIGURAÇÕES
 # =============================================================================
 REFRESH_MS = 1000
-MAX_PONTOS = 10000
+MAX_PONTOS = 15000
 
 cor_rssi_down = "#1f77b4"
 cor_rssi_up = "#ff7f0e"
 cor_snr_down = "#1f77b4"
 cor_snr_up = "#ff7f0e"
 cor_psr = "#2ca02c"
+cor_pkt_perdidos = "#c0392b"
 cor_taxa_teorica = "#9467bd"
 cor_taxa_calculada = "#d62728"
 
@@ -263,15 +264,18 @@ def salvar_parametros_propagacao_arquivo(nrssi_val, nsnr_val):
 def atualizar_grafico(ax_rssi_dl, ax_rssi_ul, ax_snr_dl, ax_snr_ul,
                       ax3, ax4, canvas_rssi, canvas_snr, canvas3, canvas4,
                       raiz, label_down, label_up, label_snr_down, label_snr_up,
-                      label_psr, label_taxa_teorica, label_taxa_calculada):
+                      label_psr, label_pkt_perdidos, label_taxa_teorica, label_taxa_calculada):
 
     rssi_down, rssi_up, snr_down, snr_up = [], [], [], []
     mm_rssi_down, mm_rssi_up, mm_snr_down, mm_snr_up = [], [], [], []
     std_r_dl, std_r_up, std_s_dl, std_s_up = [], [], [], []
-    psr, taxa_teorica, taxa_calculada = [], [], []
+    psr, pkt_perdidos, taxa_teorica, taxa_calculada = [], [], [], []
 
     _, df = carregar_df_n5()
     if df is not None:
+        if "Pacotes_Perdidos" in df.columns:
+            pkt_perdidos = [_parse_float_pt(x) for x in df["Pacotes_Perdidos"]]
+
         if len(df) > MAX_PONTOS:
             df = df.iloc[-MAX_PONTOS:]
 
@@ -309,6 +313,7 @@ def atualizar_grafico(ax_rssi_dl, ax_rssi_ul, ax_snr_dl, ax_snr_ul,
     ult_std_s_up = _ultimo_valido(std_s_up)
 
     ult_psr = _ultimo_valido(psr)
+    ult_pkt_perdidos = _ultimo_valido(pkt_perdidos)
     ult_taxa_teor = _ultimo_valido(taxa_teorica)
     ult_taxa_calc = _ultimo_valido(taxa_calculada)
 
@@ -343,6 +348,9 @@ def atualizar_grafico(ax_rssi_dl, ax_rssi_ul, ax_snr_dl, ax_snr_ul,
     )
 
     label_psr.config(text=f"PSR atual: {round(ult_psr, 2)} %" if ult_psr is not None else "PSR atual: --")
+    label_pkt_perdidos.config(
+        text=f"Pacotes Perdidos: {int(round(ult_pkt_perdidos))}" if ult_pkt_perdidos is not None else "Pacotes Perdidos: --"
+    )
     label_taxa_teorica.config(text=f"Taxa Teórica atual: {round(ult_taxa_teor, 3)} bps" if ult_taxa_teor is not None else "Taxa Teórica atual: --")
     label_taxa_calculada.config(text=f"Taxa Real atual: {round(ult_taxa_calc, 3)} bps" if ult_taxa_calc is not None else "Taxa Real atual: --")
 
@@ -435,7 +443,7 @@ def atualizar_grafico(ax_rssi_dl, ax_rssi_ul, ax_snr_dl, ax_snr_ul,
                ax_snr_dl, ax_snr_ul, ax3, ax4,
                canvas_rssi, canvas_snr, canvas3, canvas4, raiz,
                label_down, label_up, label_snr_down, label_snr_up,
-               label_psr, label_taxa_teorica, label_taxa_calculada)
+               label_psr, label_pkt_perdidos, label_taxa_teorica, label_taxa_calculada)
 
 
 def salvar(fig_rssi, fig_snr, fig_psr=None, fig_taxa=None):
@@ -562,10 +570,29 @@ canvas_snr.get_tk_widget().pack(fill="both", expand=True)
 # =============================================================================
 aba_taxas = Frame(notebook, bg="#F0F0F0")
 notebook.add(aba_taxas, text="  📊 PSR - Data rate  ")
-frame_label_psr = Frame(aba_taxas)
-frame_label_psr.pack(fill="x", padx=10, pady=(10, 5))
-label_psr = Label(frame_label_psr, text="PSR atual: --", font=("Arial", 9, "bold"), bg=cor_psr, fg="white", relief="ridge", bd=3, width=15, pady=4)
+
+frame_ctrl_psr = Frame(aba_taxas, bg="#F0F0F0")
+frame_ctrl_psr.pack(fill="x", padx=10, pady=(5, 0))
+
+Label(frame_ctrl_psr, text="End Device (Nó Sensor):", font=("Arial", 9, "bold"), bg="#F0F0F0").pack(side="left", padx=(5, 3))
+combo_devices_psr = ttk.Combobox(
+    frame_ctrl_psr,
+    textvariable=end_device_selecionado,
+    values=lista_ids,
+    state="readonly",
+    width=8,
+    font=("Arial", 9)
+)
+combo_devices_psr.pack(side="left", padx=(0, 15))
+if lista_ids:
+    combo_devices_psr.current(0)
+
+frame_label_psr = Frame(aba_taxas, bg="#F0F0F0")
+frame_label_psr.pack(fill="x", padx=10, pady=(5, 5))
+label_psr = Label(frame_label_psr, text="PSR atual: --", font=("Arial", 9, "bold"), bg=cor_psr, fg="white", relief="ridge", bd=3, width=18, pady=4)
 label_psr.pack(side="left", padx=5)
+label_pkt_perdidos = Label(frame_label_psr, text="Pacotes Perdidos: --", font=("Arial", 9, "bold"), bg=cor_pkt_perdidos, fg="white", relief="ridge", bd=3, width=22, pady=4)
+label_pkt_perdidos.pack(side="left", padx=5)
 Button(frame_label_psr, text="Salvar Gráficos", command=lambda: salvar(fig_rssi, fig_snr, fig3, fig4)).pack(side="right", pady=5)
 
 frame_psr = Frame(aba_taxas)
@@ -575,7 +602,7 @@ ax3 = fig3.add_subplot(111)
 canvas3 = FigureCanvasTkAgg(fig3, master=frame_psr)
 canvas3.get_tk_widget().pack(fill="both", expand=True)
 
-frame_labels_taxa = Frame(aba_taxas)
+frame_labels_taxa = Frame(aba_taxas, bg="#F0F0F0")
 frame_labels_taxa.pack(fill="x", padx=10, pady=(10, 5))
 label_taxa_teorica = Label(frame_labels_taxa, text="Taxa Teórica atual: --", font=("Arial", 9, "bold"), bg=cor_taxa_teorica, fg="white", relief="ridge", bd=3, width=25, pady=4)
 label_taxa_teorica.pack(side="left", padx=5)
@@ -1007,9 +1034,11 @@ def salvar_ed(silencioso=False):
         lista_atualizada = [str(dev) for dev in ler_end_devices()]
         combo_devices_rssi['values'] = lista_atualizada
         combo_devices_snr['values'] = lista_atualizada
+        combo_devices_psr['values'] = lista_atualizada
         if lista_atualizada and end_device_selecionado.get() not in lista_atualizada:
             combo_devices_rssi.current(0)
             combo_devices_snr.current(0)
+            combo_devices_psr.current(0)
     except Exception as e:
         if not silencioso:
             messagebox.showerror("Erro", f"Erro ao salvar arquivo CSV: {e}")
@@ -1170,7 +1199,7 @@ monitorar_atualizacao_csv()
 atualizar_grafico(ax_rssi_dl, ax_rssi_ul, ax_snr_dl, ax_snr_ul, ax3, ax4,
                   canvas_rssi, canvas_snr, canvas3, canvas4, raiz,
                   label_down, label_up, label_snr_down, label_snr_up,
-                  label_psr, label_taxa_teorica, label_taxa_calculada)
+                  label_psr, label_pkt_perdidos, label_taxa_teorica, label_taxa_calculada)
 
 
 def callback():
