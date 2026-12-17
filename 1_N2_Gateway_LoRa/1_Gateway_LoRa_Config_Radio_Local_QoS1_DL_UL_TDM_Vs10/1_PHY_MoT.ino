@@ -168,7 +168,7 @@ void Phy_serial_send_UL() {
   } else {
     // Fórmula para sinal abaixo do ruído (SNR < 0)
     RSSI_dBm_UL = ((Rssi_UL_bruto - offset) + (SNR_UL_bruto));
-  }  
+  }
 
   //--- Bloco que faz adequação da leitura de RSSI para um byte ---
   if (RSSI_dBm_UL > -10.5)   // Caso a RSSI medida esteja acima do valor superior -10,5 dBm

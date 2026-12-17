@@ -3,6 +3,8 @@
 # ===== Bibliotecas =====
 import serial
 import time
+import paho.mqtt.client as mqtt
+from paho.mqtt.enums import CallbackAPIVersion
 import math
 import struct
 from time import localtime, strftime
@@ -31,6 +33,28 @@ global Pacote_UL, primeiro_pacote_recebido, total_end_devices, ultimo_pacote, Te
 global Comando_LED_amarelo, St_LED_amarelo, Tempo_inicial_RX, Tempo_limite_RX, time_out
 
 
+
+# ===== Configurações MQTT =====
+#BROKER        = "broker.hivemq.com"
+#BROKER        = "test.mosquitto.org"
+BROKER        = "www.tpm.dev.br"
+
+PORTA_MQTT    = 1883
+
+# MODIFIQUE O TOPIC_DL E TOPIC_UL de acordo com SEU_NOME
+
+#TOPIC_DL      = "mot_lora_mqtt_FEE23/gateway/downlink"  #// Python → ESP32
+#TOPIC_UL      = "mot_lora_mqtt_FEE23/gateway/uplink"    #// ESP32  → Python
+
+TOPIC_DL      = "wisstek_iot/gateway1/downlink"  # Python → ESP32
+TOPIC_UL      = "wisstek_iot/gateway1/uplink"    # ESP32  → Python
+
+# QoS usado nos dois sentidos (DL e UL). QoS1 = "at least once": o broker
+# confirma (PUBACK) e há retransmissão se a confirmação não chegar.
+# Importante para o dado de luminosidade, que é a peça central do framework.
+MQTT_QOS    = 1
+estado_mqtt = 0
+Pacote_UL_payload = None
 
 # ===== Arquivo Log globais =====
 lock_arquivo_log = threading.Lock()
@@ -101,6 +125,10 @@ Comando_LED_amarelo = 0
 Pacote_DL = [0]*TAMANHO_PACOTE_DL
 Pacote_UL = [0]*TAMANHO_PACOTE_UL
 
+# Evento para sinalizar chegada de pacote UL =====
+Pacote_UL_status = threading.Event()
+Pacote_UL_payload = bytearray(TAMANHO_PACOTE_UL)
+
 # Caminho da Pasta de armazenamento
 PASTA_ARMAZENAMENTO = os.path.join("..", "3_N4_Armazenamento")
 dir_nivel4 = os.path.join(os.path.dirname(__file__), '../3_N4_Armazenamento/Parametros/')
@@ -125,6 +153,59 @@ parametros_cmd.write("0\n0\n")
 parametros_cmd.close()
 
 Cabecalho = 'Time stamp,Contador,DL_B0,DL_B1,DL_B2,DL_B3,DL_B4,DL_B5,DL_B6,DL_B7,DL_B8,DL_B9,DL_B10,DL_B11,DL_B12,DL_B13,DL_B14,DL_B15,DL_B16,DL_B17,DL_B18,DL_B19,UL_B0,UL_B1,UL_B2,UL_B3,UL_B4,UL_B5,UL_B6,UL_B7,UL_B8,UL_B9,UL_B10,UL_B11,UL_B12,UL_B13,UL_B14,UL_B15,UL_B16,UL_B17,UL_B18,UL_B19'
+
+# ===== Callbacks MQTT =====
+def on_connect(client, userdata, flags, reason_code, properties):
+    global estado_mqtt
+    if reason_code == 0:
+        print("[MQTT] Conectado ao Broker MQTT com sucesso.")
+        client.subscribe(TOPIC_UL, qos=MQTT_QOS)
+        print(f"[MQTT] Inscrito no tópico: {TOPIC_UL} (QoS{MQTT_QOS})")
+        estado_mqtt = 1
+    else:
+        print(f"[MQTT] Falha na conexão. Código: {reason_code}")
+        estado_mqtt = 0
+
+def on_publish(client, userdata, mid, reason_code, properties):
+    print(f"[MQTT] PUBACK recebido para mid={mid} (pacote DL confirmado pelo broker).")
+
+def on_message(client, userdata, msg):
+    global Pacote_UL_payload
+    payload = msg.payload
+    if len(payload) >= TAMANHO_PACOTE_UL:
+        Pacote_UL_payload = bytearray(payload[:TAMANHO_PACOTE_UL])
+        Pacote_UL_status.set()
+
+def on_disconnect(client, userdata, flags, reason_code, properties):
+    global estado_mqtt
+    estado_mqtt = 0
+    if reason_code != 0:
+        print(f"[MQTT] Desconectado inesperadamente (rc={reason_code}). Aguardando reconexão automática do loop...")
+    else:
+        print("[MQTT] Desconectado graciosamente.")
+
+# ===== Inicialização do cliente MQTT =====
+client = mqtt.Client(CallbackAPIVersion.VERSION2)
+client.on_connect = on_connect
+client.on_message = on_message
+client.on_disconnect = on_disconnect
+client.on_publish = on_publish
+
+client.reconnect_delay_set(min_delay=1, max_delay=15)
+
+print("[MQTT] Conectando ao broker MQTT - porta 1883...")
+
+# Chamada corrigida especificando os parâmetros explicitamente
+client.connect_async(host=BROKER, port=PORTA_MQTT, keepalive=15)
+
+client.loop_start() 
+
+# Aguarda estado_mqtt virar 1 ou timeout de inicialização
+timeout_conexao = 5
+inicio = time.time()
+while estado_mqtt == 0 and (time.time() - inicio) < timeout_conexao:
+    time.sleep(0.2)
+
 
 for i in range(TAMANHO_PACOTE_DL):
    Pacote_DL[i] = 0
@@ -247,24 +328,53 @@ RADIO_CONFIG_LUT = [
 
 linha_dispositivo_atual = 0
 
-def downlink():
-   global rssi_DL, rssi_UL, contador_UL, contador_DL, ultimo_pacote_DL, ultimo_pacote_UL
-   global comanda_mudar_radio, estado_lss, total_end_devices, ultimo_pacote
-   global indice_dispositivo_atual, quantidade_de_medidas, time_out
-   global sf_csv, bw_csv, cr_csv, pw_csv, linha_dispositivo_atual
-   global sf_csv_new, bw_csv_new, cr_csv_new
-   global Contador_pkt_DL, num_medidas_total, primeiro_pacote_recebido
-   global ID_sensor, ID_gateway, Pacote_DL, Pacote_UL, medida_atual, num_medidas
-   
-   sf_csv = 12
-   bw_csv = 125
-   cr_csv = 8
-   sf_csv_new = 12
-   bw_csv_new = 125
-   cr_csv_new = 8
-   pw_csv = 20
+def downlink_mqtt():
 
-   try:
+
+       # -------- Publica pacote DL no broker MQTT --------
+       Pacote_UL_status.clear()
+       result = client.publish(TOPIC_DL, bytes(Pacote_DL), qos=MQTT_QOS)
+
+       if client.is_connected():
+           try:
+               result.wait_for_publish(timeout = (toa_entre_medidas))
+               print(f"Pacote [DL] {medida_atual:03d} publicado no broker para ID_sensor={ID_sensor} | LED={Comando_LED_amarelo}")
+           except RuntimeError as e:
+               print(f"[MQTT Erro] Falha ao aguardar publicação: {e}")
+           except Exception as e:
+               print(f"[Erro] Outro erro ocorreu: {e}")
+       else:
+           print("[MQTT] Não foi possível publicar. Cliente desconectado.")
+           estado_mqtt = 0
+           medidas = 0
+           client.disconnect()
+           print("[MQTT] Reconectando ao broker...")
+           client.connect_async(BROKER, PORTA_MQTT, keepalive=15)
+
+
+
+
+
+
+
+def downlink():
+    global rssi_DL, rssi_UL, contador_UL, contador_DL, ultimo_pacote_DL, ultimo_pacote_UL
+    global comanda_mudar_radio, estado_lss, total_end_devices, ultimo_pacote
+    global indice_dispositivo_atual, quantidade_de_medidas, time_out
+    global sf_csv, bw_csv, cr_csv, pw_csv, linha_dispositivo_atual
+    global sf_csv_new, bw_csv_new, cr_csv_new
+    global Contador_pkt_DL, num_medidas_total, primeiro_pacote_recebido
+    global ID_sensor, ID_gateway, Pacote_DL, Pacote_UL, medida_atual, num_medidas
+   
+    sf_csv = 12
+    bw_csv = 125
+    cr_csv = 8
+    sf_csv_new = 12
+    bw_csv_new = 125
+    cr_csv_new = 8
+    pw_csv = 20
+
+    try:
        if os.path.exists(caminho_csv_end_devices):
            try:
                df_devices = pd.read_csv(caminho_csv_end_devices)
@@ -364,8 +474,8 @@ def downlink():
            ser.write(chr(Pacote_DL[Bytes_DL]).encode('latin1'))
        ser.flush()
        time.sleep(0.05)
-       
-   except (serial.SerialException, OSError) as e:
+
+    except (serial.SerialException, OSError) as e:
        raise ConnectionError(f"Gateway desconectado na escrita: {e}")
 
 
