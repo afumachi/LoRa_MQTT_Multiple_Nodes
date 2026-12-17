@@ -448,7 +448,7 @@ class AplicacaoN6GPS:
                 return csv_manual, "Manual"
             return None, "Manual"
 
-        padrao = os.path.join(PASTA_PROCESSADOS, "Rodada_Gerencia_*.csv")
+        padrao = os.path.join(PASTA_PROCESSADOS, "*_Rodada*.csv")
         arquivos = glob.glob(padrao)
         if not arquivos:
             return None, "Auto"

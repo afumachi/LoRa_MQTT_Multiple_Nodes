@@ -90,7 +90,7 @@ def _resolver_pasta_processados(pasta_script: str) -> str:
 def localizar_rodada_gerencia_csv(pasta_script: str) -> str | None:
     """Localiza automaticamente o arquivo Rodada_Gerencia_*.csv mais recente em Dados_Processados."""
     pasta_proc = _resolver_pasta_processados(pasta_script)
-    padrao = os.path.join(pasta_proc, "Rodada_Gerencia_*.csv")
+    padrao = os.path.join(pasta_proc, "*_Rodada_*.csv")
     arquivos = glob.glob(padrao)
     if not arquivos:
         return None
